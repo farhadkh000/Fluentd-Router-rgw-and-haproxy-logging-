@@ -1,0 +1,22 @@
+[Unit]
+Description=Fluentd RGW Log Router
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/fluentd-router/docker-compose.yml
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/fluentd-router
+
+ExecStartPre=/usr/bin/docker compose -p fluentd-router -f /opt/fluentd-router/docker-compose.yml config -q
+ExecStart=/usr/bin/docker compose -p fluentd-router -f /opt/fluentd-router/docker-compose.yml up -d --remove-orphans
+ExecStop=/usr/bin/docker compose -p fluentd-router -f /opt/fluentd-router/docker-compose.yml down
+
+TimeoutStartSec=0
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target
+

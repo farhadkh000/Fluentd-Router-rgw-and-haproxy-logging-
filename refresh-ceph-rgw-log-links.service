@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh symlinks for Ceph RGW Docker JSON logs
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/refresh-ceph-rgw-log-links.sh
+

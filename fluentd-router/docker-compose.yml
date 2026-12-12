@@ -1,0 +1,39 @@
+services:
+  fluentd-router:
+    image: vnk-nexus.abramad.com:6004/ceph/fluentd:v1.18-debian-1-rgw-tail
+    container_name: fluentd-router
+    hostname: ingress-rgw-log-router
+    network_mode: host
+    restart: unless-stopped
+    user: "0:0"
+
+      #ports:
+      #- "127.0.0.1:24224:24224"
+
+    volumes:
+      - ./fluent.conf:/fluentd/etc/fluent.conf:ro
+      - ./certs:/fluentd/certs:ro
+      - ./buffer:/fluentd/buffer
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/ceph-rgw-containers:/var/log/ceph-rgw-containers:ro
+
+    environment:
+      FLUENTD_CONF: fluent.conf
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'ruby -rsocket -e "TCPSocket.new(\"127.0.0.1\",24224).close"'
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+

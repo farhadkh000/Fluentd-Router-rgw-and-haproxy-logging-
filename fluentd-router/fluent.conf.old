@@ -1,0 +1,113 @@
+<system>
+  log_level info
+</system>
+
+<source>
+  @type forward
+  @id docker_forward_input
+
+  bind 0.0.0.0
+  port 24224
+</source>
+
+#<filter docker.**>
+#  @type parser
+#
+#  key_name log
+#  reserve_data true
+#  remove_key_name_field false
+#
+#  #emit_invalid_record_to_error false
+#
+#  #<parse>
+#  #  @type json
+#  #</parse>
+#</filter>
+
+<filter docker.**>
+  @type stdout
+</filter>
+
+#<filter docker.**>
+#  @type grep
+#
+#  <regexp>
+#    key fe
+#    pattern /^frontend$/
+#  </regexp>
+#</filter>
+
+<filter docker.**>
+  @type record_transformer
+  enable_ruby true
+
+  <record>
+    log_source docker
+    collector_hostname "#{Socket.gethostname}"
+    received_at ${time.strftime('%Y-%m-%dT%H:%M:%S.%NZ')}
+  </record>
+</filter>
+
+<match docker.**>
+  @type forward
+  @id remote_fluentd_cluster
+
+  transport tls
+  tls_cert_path /fluentd/certs/fluentd.crt
+  tls_verify_hostname false
+  tls_allow_self_signed_cert true
+  # tls_client_cert_path /fluentd/certs/client.crt
+  # tls_client_private_key_path /fluentd/certs/client.key
+
+  <security>
+    self_hostname ingress-rgw-log-router
+    shared_key ceph-s3911s
+  </security>
+
+  <server>
+    name fluentd-01
+    host 172.29.6.17
+    port 24224
+    weight 100
+  </server>
+
+  <server>
+    name fluentd-02
+    host 172.29.6.18
+    port 24224
+    weight 100
+  </server>
+
+  <server>
+    name fluentd-03
+    host 172.29.6.19
+    port 24224
+    weight 100
+  </server>
+
+  require_ack_response true
+  ack_response_timeout 30s
+
+  recover_wait 10s
+  hard_timeout 60s
+
+  <buffer tag>
+    @type file
+    path /fluentd/buffer/forward
+
+    flush_mode interval
+    flush_interval 5s
+    flush_thread_count 2
+
+    chunk_limit_size 8m
+    total_limit_size 2g
+
+    retry_type exponential_backoff
+    retry_wait 2s
+    retry_max_interval 60s
+    retry_forever true
+
+    overflow_action block
+  </buffer>
+</match>
+
